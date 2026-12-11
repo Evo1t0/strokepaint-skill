@@ -1,3 +1,5 @@
+灵感来源：大肥鱼自己画自己 https://www.bilibili.com/video/BV1NjnS6MExJ
+
 # StrokePaint · 逐笔重绘油画动画
 
 > 把一张静态图变成「一笔一笔画出来」的绘画过程视频。每一笔的颜色都取自原图中真实存在的像素，不是生成式重画。
