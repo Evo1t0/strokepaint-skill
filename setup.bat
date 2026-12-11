@@ -1,8 +1,18 @@
 @echo off
 chcp 65001 >nul
 setlocal
-set "PY=python"
-where python >nul 2>nul || set "PY=py -3"
+rem Pick the interpreter that should receive strokepaint dependencies.
+rem 1) Prefer local Python 3.14 (path uses %%LOCALAPPDATA%%, no username -> safe to share)
+set "PY=%LOCALAPPDATA%\Programs\Python\Python314\python.exe"
+if exist "%PY%" goto :gotpy
+where python >nul 2>nul
+if not errorlevel 1 (
+  set "PY=python"
+  goto :gotpy
+)
+set "PY=py -3"
+:gotpy
+echo Using interpreter: %PY%
 echo [1/3] Install Python packages
 %PY% -m pip install -r "%~dp0requirements.txt"
 if errorlevel 1 goto :fail
