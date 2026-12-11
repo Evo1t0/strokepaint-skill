@@ -26,6 +26,8 @@ StrokePaint 把一张图片拆成数万条带**起点、时序、宽度、颜色
 - **圆头平贴笔触**：无锥形笔锋、无拉长尖笔，颜色平贴、边缘柔和。
 - **单文件播放器**：HTML 内嵌全部笔触数据，双击即可播放，也能逐段定位查看。
 - **固定 2560×1440 导出**：原图与画布左右并排（竖图同样并排），视频统一横版。
+- **全局倍速**：`--speed=2` 把时长减半（5 分 → 2.5 分），整条时间轴等比压缩，笔数、取色、终稿都不变，画质零损失。
+- **精简交付**：默认只留播放器 HTML + MP4，分析中间件跑完自动清理；要排查或取成品图就加 `--keep=1`。
 
 ### 快速开始
 
@@ -45,10 +47,16 @@ python scripts/pipe.py <图片路径> --px=2400
 ```
 
 - `--px` 是原图长边的目标像素数，直接决定笔触相对粗细：正式交付建议 **2400**，试参数用 900~1600。
-- 默认出成品图 + 对照图 + 细节图，**并录制 MP4**；只要图就加 `--record=0`。
+- 默认录制 MP4，**跑完自动清理，只留播放器 HTML + 视频**；不要视频加 `--record=0`，要保留分析中间件/成品图/对照图/细节图排查就加 `--keep=1`。
+- 嫌片太长加 `--speed=2`（5 分 → 2.5 分），`--speed=1.8/2.2` 可微调；画质零损失，不要靠降 `--px` 缩时长。
 - Windows 下可把图片拖到 `run_draw.bat` 上，或调用 `python scripts/draw.py <图片> --px=2400`。
 
-产物输出到 `<当前目录>/strokepaint_out/`，其中 `deliver/` 下是成品图、播放器、原图对照、细节四联图和视频。
+产物输出到 `<当前目录>/strokepaint_out/`，默认 `deliver/` 下只留两样：
+
+```
+deliver/播放器_<suffix>.html       # 单文件播放器（笔触数据已内嵌，可独立播放）
+deliver/视频_<suffix>_2560x1440.mp4  # 逐笔过程视频
+```
 
 ### 文档
 
@@ -78,6 +86,8 @@ It does **not** call any image-generation model and does no "AI repainting." Eve
 - **Round-tip flat strokes** — no tapered tips or elongated flicks; colors lie flat with soft edges.
 - **Single-file player** — all stroke data is embedded in one HTML file: open it and play, or seek to any segment.
 - **Fixed 2560×1440 export** — source and canvas side by side (including portrait images), all video rendered in landscape.
+- **Global speed multiplier** — `--speed=2` halves the duration (5 min → 2.5 min) by scaling the whole timeline; stroke count, colors, and final image are unchanged, with zero quality loss.
+- **Lean delivery** — only the player HTML + MP4 are kept by default and intermediates are auto-cleaned; add `--keep=1` to retain them for debugging or to get the final image.
 
 ### Quick start
 
@@ -97,10 +107,16 @@ python scripts/pipe.py <image> --px=2400
 ```
 
 - `--px` is the target long-edge resolution and directly controls relative brush thickness: **2400** for final delivery, 900–1600 for quick trials.
-- By default it produces the final image, comparison sheets, detail sheet, **and an MP4**; add `--record=0` for images only.
+- By default it records an MP4 and **auto-cleans intermediates, keeping only the player HTML + video**; add `--record=0` to skip video, or `--keep=1` to retain analysis files / final image / comparison / detail sheets for debugging.
+- Too long? Add `--speed=2` (5 min → 2.5 min; `--speed=1.8/2.2` for fine-tuning) — zero quality loss, don't lower `--px` just to shorten runtime.
 - On Windows you can drag an image onto `run_draw.bat`, or call `python scripts/draw.py <image> --px=2400`.
 
-Output goes to `<cwd>/strokepaint_out/`, with the final image, player, before/after comparison, detail quadrants, and video under `deliver/`.
+Output goes to `<cwd>/strokepaint_out/`; by default `deliver/` keeps only two files:
+
+```
+deliver/player_<suffix>.html          # single-file player (strokes embedded, plays standalone)
+deliver/video_<suffix>_2560x1440.mp4  # stroke-by-stroke process video
+```
 
 ### Documentation
 
