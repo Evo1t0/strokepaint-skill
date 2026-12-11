@@ -46,15 +46,20 @@ python <skill>/scripts/draw.py <图片路径> [--px=2400] [--no-record] [--out=�
 
 视频统一 **2560×1440**：播放器把原图和画布左右并排（竖图也并排，按视口高度自动定栏宽），录制视口固定横版，不再按画幅切成竖屏。
 
-产物（`<当前目录>/strokepaint_out/`）：
+产物（`<当前目录>/strokepaint_out/`）—— **默认自动清理，只留两样**：
 
 ```
-<slug>/meta.json  focus.png  cplx.png  rois.png  grid.png   # 分析中间件，排查用
-<slug>/data.json  player.html                               # 笔触时序 + 单文件播放器
-<slug>/canvas_final.png                                     # 终稿（SS=2 超采样后缩回）
+deliver/播放器_<suffix>.html              # 单文件播放器（笔触数据已内嵌，可独立播放）
+deliver/视频_<suffix>_2560x1440.mp4       # 逐笔过程视频
+```
+
+分析中间件（`<slug>/` 下的 meta.json / data.json / *.npy / 分析 png / strokes.svg / 成品 png / 对比图 / 细节图 / `_shards/` 分片，`_src/` 工作副本）跑完即删，不要手动找它们；要保留用于排查就加 `--keep=1`，此时会额外产出：
+
+```
+<slug>/meta.json  focus.png  cplx.png  rois.png  grid.png   # 分析中间件
+<slug>/data.json  strokes.svg  canvas_final.png             # 笔触时序 / 矢量 / 终稿
 <slug>/deliver/对比_原图_vs_<suffix>.png                     # 左原图 右笔触
 <slug>/deliver/细节_<suffix>.png                             # 细节四联
-deliver/成品_<suffix>.png  deliver/播放器_<suffix>.html
 ```
 
 ## 先定分辨率（这一步错了后面全白调）
@@ -74,19 +79,19 @@ deliver/成品_<suffix>.png  deliver/播放器_<suffix>.html
 ## 标准流程
 
 1. **看图定 px**：按上表。人物脸在画面里越小（合影、全身远景），px 越要给大。
-2. **跑管线**：`pipe.py <图> --px=<值>`。默认出终稿+对比图+细节图，**并且接着录 MP4**；只要图就加 `--record=0`。
+2. **跑管线**：`pipe.py <图> --px=<值>`。默认接着录 MP4，跑完自动清理中间文件，只留播放器 HTML + 视频；要保留分析中间件/成品图/对比图/细节图就加 `--keep=1`，不要视频加 `--record=0`。
 3. **读回吐的三行数字**（gen.py 末尾）：
    - `平均色差` ≤ 7 且 `>8 的像素` < 18% → 颜色站得住；到 9 以上就是笔太粗或分辨率太低
    - `L 均值` 与原图差 ≤ 2 → 没有整体偏亮/偏灰
    - `主体 vs 背景 笔/万像素` ≥ 3× → 焦点分配生效；低于 2× 说明主体没抓对（看 `focus.png`）
-4. **必看两处放大**：脸（眼睛有没有被长笔糊掉）、脚/手（趾缝指缝还在不在）。
+4. **必看两处放大**：脸（眼睛有没有被长笔糊掉）、脚/手（趾缝指缝还在不在）——加 `--keep=1` 后再看 `<slug>/deliver/` 的成品图与细节四联。
 5. **重出细节图**：自动挑的四个框常落在高对比小物件（金饰、花纹）上而不是脸，正式交付时手给坐标重跑：
    ```bash
    python <skill>/scripts/mk_sheet.py --slug=<slug> --tag=final --suffix=<名字> \
      --boxes="脸部:x0,y0,x1,y1;手部:x0,y0,x1,y1;脚部:x0,y0,x1,y1;头发:x0,y0,x1,y1"
    ```
    （坐标是工作副本像素，`grid.png` 上有标尺；示例坐标请按自己的图替换）
-6. **交付**：`deliver/` 下的成品图 + 播放器 + 两张对照图 + MP4（4 路并行，约片长的 1/2~2/3 时间；不要视频加 `--record=0`）。
+6. **交付**：直接取 `deliver/` 下的播放器 HTML + MP4（4 路并行，约片长的 1/2~2/3 时间；要连成品图/对照图一起交付就加 `--keep=1`）。
 
 ## 两个笔形开关
 

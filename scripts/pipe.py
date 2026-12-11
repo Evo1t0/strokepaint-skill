@@ -16,8 +16,9 @@
     --bgk=0.09      背景保留率(越小背景越概括)
     --boxes="名字:x0,y0,x1,y1;..."  细节四联的裁剪框(不给就自动挑五官热点)
     --suffix=名字    交付文件后缀(默认用图片 slug)
+    --keep=1         保留全部中间文件(默认清理, 只留视频 + 播放器 HTML)
 """
-import os, json, subprocess, sys
+import os, json, subprocess, sys, shutil
 import cv2, numpy as np
 from sp import (parse_args, slug_of, imread_uni, imwrite_uni,
                 OUTROOT, DELIVER, VIDEO_W, VIDEO_H)
@@ -109,6 +110,34 @@ if args.get("record", "1") not in ("0", "", "no"):
         dst = os.path.join(DELIVER, "视频_%s" % name)
         open(dst, "wb").write(open(_mp4, "rb").read())
         print("复制 ->", dst)
+
+# ---------- 5) 精简交付: deliver/ 里只留渲染视频 + 播放器 HTML ----------
+# player.html 已把笔触数据整份内嵌, 删掉 data.json/npy/分析图照样能独立播放;
+# 视频已烧录完成, 分片 _shards 和工作副本也没用了。--keep=1 可保留全部中间文件。
+if args.get("keep", "0") in ("0", "", "no"):
+    work = os.path.join(OUTROOT, SLUG)
+    os.makedirs(DELIVER, exist_ok=True)
+    # 先把播放器补进 deliver (still=0 跳过截图时也要有), 再删工作目录才不会丢
+    _php = os.path.join(work, "player.html")
+    _dst = os.path.join(DELIVER, "播放器_%s.html" % SUF)
+    if os.path.exists(_php) and not os.path.exists(_dst):
+        open(_dst, "wb").write(open(_php, "rb").read())
+    # deliver 只留 html + mp4
+    for f in os.listdir(DELIVER):
+        p = os.path.join(DELIVER, f)
+        if os.path.isfile(p) and not (f.endswith(".html") or f.endswith(".mp4")):
+            os.remove(p)
+        elif os.path.isdir(p):
+            shutil.rmtree(p)
+    # 删掉整个工作目录 / 工作副本 / 任务标记
+    for p in (work, os.path.join(OUTROOT, "_src"), os.path.join(OUTROOT, "_current.txt")):
+        if os.path.isdir(p):
+            shutil.rmtree(p)
+        elif os.path.isfile(p):
+            os.remove(p)
+    print("\n已清理中间文件, 交付目录只保留:")
+    for f in sorted(os.listdir(DELIVER)):
+        print("  保留 ->", os.path.join(DELIVER, f))
 
 print("\n全部完成 -> " + os.path.join(OUTROOT, SLUG))
 print("交付目录   -> " + DELIVER)
