@@ -1,0 +1,29 @@
+# 运行时产物：里面是用户自己上传的图片、逐笔坐标/颜色数据、成品图与视频。
+# 从本目录运行时默认输出到 ./strokepaint_out，绝不能提交到仓库。
+strokepaint_out/
+*_out/
+deliver/
+_current.txt
+
+# 逐笔数据 / 分析缓存（含原图信息）
+data.json
+meta.json
+layers.npy
+focus.npy
+cplx.npy
+edge.npy
+seed.npy
+grid.png
+player.html
+*.mp4
+*.ts
+
+# Python 编译缓存
+__pycache__/
+*.py[cod]
+
+# 系统/编辑器杂项
+.DS_Store
+Thumbs.db
+*.bak
+*.tmp

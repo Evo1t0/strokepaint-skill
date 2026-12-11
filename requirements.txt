@@ -1,0 +1,7 @@
+# strokepaint 运行依赖（Python 3.10+）
+# 安装: pip install -r requirements.txt
+# 另需 ffmpeg / ffprobe 在 PATH 中，并执行: python -m playwright install chromium
+numpy>=1.24
+opencv-python>=4.9,<6
+Pillow>=10
+playwright>=1.40

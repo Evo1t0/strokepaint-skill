@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>逐笔重绘 · Oil Paint Replay</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:100%;height:100%;overflow:hidden;background:#0d0c0f}
+  body{
+    font-family:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Segoe UI",system-ui,sans-serif;
+    color:#ece6db; -webkit-font-smoothing:antialiased;
+  }
+  .stage{
+    position:fixed;inset:0;
+    background:
+      radial-gradient(1100px 700px at 24% 12%, rgba(226,154,168,.10), transparent 62%),
+      radial-gradient(1000px 800px at 86% 88%, rgba(120,140,190,.09), transparent 60%),
+      linear-gradient(160deg,#131216 0%,#0c0b0e 48%,#121116 100%);
+  }
+  .stage::after{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(1200px 820px at 50% 45%, transparent 55%, rgba(0,0,0,.55) 100%);
+  }
+
+  /* ---------- header ---------- */
+  header{
+    position:relative;height:var(--hh,104px);display:flex;align-items:center;justify-content:space-between;
+    padding:0 66px;z-index:3;
+  }
+  .brand{display:flex;align-items:center;gap:16px}
+  .dot{
+    width:9px;height:9px;border-radius:50%;background:#e59aa8;
+    box-shadow:0 0 0 4px rgba(229,154,168,.14),0 0 16px rgba(229,154,168,.75);
+  }
+  .brand .en{font-size:13.5px;letter-spacing:3.4px;color:#8d8478;font-weight:600}
+  .brand .cn{font-size:27px;font-weight:700;letter-spacing:1.5px;color:#f3ede2}
+  .brand .sep{width:1px;height:26px;background:rgba(255,255,255,.13);margin:0 6px}
+  .hud{display:flex;align-items:center;gap:26px;font-variant-numeric:tabular-nums}
+  .stagename{
+    font-size:15px;letter-spacing:2.4px;color:#e59aa8;font-weight:600;
+    padding:7px 15px;border:1px solid rgba(229,154,168,.32);border-radius:999px;
+    background:rgba(229,154,168,.07);
+  }
+  .count{font-size:16px;color:#7d7568;letter-spacing:.6px}
+  .count b{font-size:26px;color:#f2ece1;font-weight:700;letter-spacing:1px}
+
+  /* ---------- main ---------- */
+  main{
+    position:relative;height:var(--mh,890px);display:flex;justify-content:center;align-items:center;
+    gap:54px;z-index:2;
+  }
+  .pane{display:flex;flex-direction:column;gap:14px}
+  .cap{display:flex;align-items:baseline;gap:12px;padding-left:3px}
+  .cap .k{font-size:11.5px;letter-spacing:3.2px;color:#6d6559;font-weight:700}
+  .cap .v{font-size:12.5px;color:#9a9184;letter-spacing:1px}
+  .cap .num{margin-left:auto;font-size:11.5px;color:#5a534a;letter-spacing:1.6px}
+
+  .frame{position:relative;border-radius:4px;overflow:hidden;
+         box-shadow:0 26px 60px -22px rgba(0,0,0,.85), 0 2px 0 rgba(255,255,255,.05) inset;}
+  .ref .frame{width:826px;height:748px;border:1px solid rgba(255,255,255,.13)}   /* 尺寸由 JS 按画幅计算 */
+  .ref img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(1.02)}
+  .ref .frame::after{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(180deg,rgba(0,0,0,.10),transparent 24%,transparent 76%,rgba(0,0,0,.16));
+  }
+
+  .can .frame{width:900px;height:815px;border:1px solid rgba(255,255,255,.10);
+              background:#d3c8c0;box-shadow:0 30px 70px -24px rgba(0,0,0,.9),
+              0 0 0 8px rgba(255,255,255,.028), 0 0 0 9px rgba(0,0,0,.42);}
+  .can canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  #live{pointer-events:none}
+
+  /* ---------- footer ---------- */
+  footer{position:absolute;left:0;right:0;bottom:0;height:var(--fh,86px);padding:0 68px 26px;z-index:3}
+  .bar{height:3px;border-radius:2px;background:rgba(255,255,255,.085);overflow:hidden}
+  .bar i{display:block;height:100%;width:100%;transform-origin:0 50%;transform:scaleX(0);
+         background:linear-gradient(90deg,#c98a96,#e8b3a4 55%,#e8cbb0);border-radius:2px}
+  .meta{display:flex;align-items:baseline;justify-content:space-between;margin-top:13px;
+        font-variant-numeric:tabular-nums}
+  .tc{font-size:15px;color:#6f675c;letter-spacing:1.4px}
+  .tc b{color:#ddd5c8;font-weight:600}
+  .hint{font-size:12.5px;color:#544d44;letter-spacing:1.9px}
+</style>
+</head>
+<body>
+<div class="stage">
+  <header>
+    <div class="brand">
+      <span class="dot"></span>
+      <span class="cn">逐笔重绘</span>
+      <span class="sep"></span>
+      <span class="en">OIL PAINT REPLAY</span>
+    </div>
+    <div class="hud">
+      <span class="stagename" id="stageName">铺底色</span>
+      <span class="count"><b id="cnt">0</b> / <span id="tot">0</span></span>
+    </div>
+  </header>
+
+  <main>
+    <div class="pane ref">
+      <div class="cap"><span class="k">REFERENCE</span><span class="v">原图参考</span>
+        <span class="num" id="refnum"></span></div>
+      <div class="frame"><img id="refimg" alt="reference"></div>
+    </div>
+    <div class="pane can">
+      <div class="cap"><span class="k">CANVAS</span><span class="v">布面 · 实时逐笔</span>
+        <span class="num" id="cannum"></span></div>
+      <div class="frame"><canvas id="gnd"></canvas><canvas id="base"></canvas><canvas id="live"></canvas></div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="bar"><i id="fill"></i></div>
+    <div class="meta">
+      <span class="tc"><b id="tcur">00:00.0</b> / <span id="tdur">00:00.0</span></span>
+      <span class="hint">笔触沿结构张量生长 · 全程串行落笔 · 无并笔</span>
+      <span class="tc" id="stageRange"></span>
+    </div>
+  </footer>
+</div>
+
+<script>
+const D = __DATA_JSON__;
+const P = D.paint, W = P.W, H = P.H, S = P.strokes, N = S.length, DUR = P.dur;
+const STAGES = P.stages || [];
+const SS = 2;
+
+/* -------- 版面: 一律左右并排(竖图也并排), 由视口高度决定两栏大小 -------- */
+(function layout() {
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const A = W / H;
+  const rs = document.documentElement.style;
+  const hh = Math.round(vh * 0.0963);
+  const fh = Math.round(vh * 0.0796);
+  const mainH = vh - hh - fh;
+  rs.setProperty('--hh', hh + 'px');
+  rs.setProperty('--fh', fh + 'px');
+  rs.setProperty('--mh', mainH + 'px');
+
+  const capH = 34, GAP = Math.max(54, Math.round(vw * 0.045));
+  const mx = Math.max(44, Math.round(vw * 0.032));
+  const AVAIL = vw - mx * 2;
+  const usableH = mainH - capH - 40;           // 小标题 + 上下留白
+  let cw = Math.min(usableH * A, (AVAIL - GAP) / 1.80);
+  let ch = cw / A;
+  let rw = Math.min(cw * 0.90, AVAIL - GAP - cw);
+  let rh = rw / A;
+  if (rh > usableH) { rh = usableH; rw = rh * A; }
+
+  const rf = document.querySelector('.ref .frame');
+  rf.style.width = Math.round(rw) + 'px'; rf.style.height = Math.round(rh) + 'px';
+  const cf = document.querySelector('.can .frame');
+  cf.style.width = Math.round(cw) + 'px'; cf.style.height = Math.round(ch) + 'px';
+  cf.style.background = P.bg || '#d3c8c0';
+})();
+
+/* -------- 画布 -------- */
+const gndC = document.getElementById('gnd');
+const baseC = document.getElementById('base'), liveC = document.getElementById('live');
+for (const c of [gndC, baseC, liveC]) { c.width = W * SS; c.height = H * SS; }
+const gx = gndC.getContext('2d');
+const bx = baseC.getContext('2d'), lx = liveC.getContext('2d');
+for (const g of [gx, bx, lx]) {
+  g.setTransform(SS, 0, 0, SS, 0, 0);
+  g.lineCap = 'round'; g.lineJoin = 'round';
+}
+
+/* 亚麻底纹(底色调取自原图外框中位色, 换图不用改这里) */
+(function ground() {
+  gx.fillStyle = P.bg || '#d3c8c0'; gx.fillRect(0, 0, W, H);
+  const nz = document.createElement('canvas'); nz.width = nz.height = 160;
+  const nc = nz.getContext('2d'), id = nc.createImageData(160, 160);
+  for (let i = 0; i < id.data.length; i += 4) {
+    const v = 208 + ((Math.random() * 22) | 0);
+    id.data[i] = v; id.data[i + 1] = v - 4; id.data[i + 2] = v - 8; id.data[i + 3] = 30;
+  }
+  nc.putImageData(id, 0, 0);
+  gx.save(); gx.globalAlpha = .50; gx.fillStyle = gx.createPattern(nz, 'repeat');
+  gx.fillRect(0, 0, W, H); gx.restore();
+})();
+
+/* -------- 笔触: 第一版画笔 —— 圆头笔沿路径描一道 --------
+   等宽 + round cap/join: 起笔落笔都是圆的, 像油画笔按下再提起;
+   既没有锥形收尖, 也没有多边形平贴色条。 */
+const strokeCache = new Array(N);
+/* 用扁点列重建首版那种"穿过各点的平滑曲线"(中点做锚 + 二次贝塞尔),
+   data 里 path 字段在打包时被抹掉了, 播放器只留点列 */
+function P2(i) {
+  if (strokeCache[i]) return strokeCache[i];
+  const f = S[i][10], n = f.length >> 1, p = new Path2D();
+  p.moveTo(f[0], f[1]);
+  if (n === 2) { p.lineTo(f[2], f[3]); }
+  else {
+    for (let j = 1; j < n - 1; j++) {
+      p.quadraticCurveTo(f[2 * j], f[2 * j + 1],
+                         (f[2 * j] + f[2 * j + 2]) / 2, (f[2 * j + 1] + f[2 * j + 3]) / 2);
+    }
+    p.lineTo(f[2 * n - 2], f[2 * n - 1]);
+  }
+  return (strokeCache[i] = p);
+}
+
+function strokeIt(g, i, prog) {
+  const s = S[i], path = P2(i);
+  const L0 = s[5] || 200;
+  const dash = prog < 1;
+
+  /* 缝底垫: destination-over 只落进还没被覆盖的空隙, 不会盖到任何已画笔触;
+     它把笔与笔之间的细缝染成同色系, 不露画布色(圆头笔的收放比色条软, 但缝还在) */
+  g.globalCompositeOperation = 'destination-over';
+  g.strokeStyle = s[1]; g.lineCap = 'butt'; g.lineJoin = 'round';
+  g.lineWidth = s[2] * 1.15;
+  if (dash) g.setLineDash([Math.max(.2, L0 * prog), L0 * 4]);
+  g.stroke(path);
+  if (dash) g.setLineDash([]);
+  g.globalCompositeOperation = 'source-over';
+
+  /* 主笔触: 圆头等宽, 沿路径描过; 画到 prog 处就用 dash 截断 */
+  g.strokeStyle = s[1]; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.lineWidth = s[2];
+  if (dash) g.setLineDash([Math.max(.2, L0 * prog), L0 * 4]);
+  g.stroke(path);
+  if (dash) g.setLineDash([]);
+}
+
+/* 笔尖在路径上的真实位置 */
+const penSeg = new Array(N);
+function penCache(i) {
+  if (penSeg[i]) return penSeg[i];
+  const f = S[i][10], n = f.length >> 1, seg = [];
+  let total = 0;
+  for (let j = 1; j < n; j++) { const d = Math.hypot(f[2*j] - f[2*j-2], f[2*j+1] - f[2*j-1]); seg.push(d); total += d; }
+  return (penSeg[i] = [seg, total || 1]);
+}
+function penAt(i, prog) {
+  const f = S[i][10], n = f.length >> 1, [seg, total] = penCache(i);
+  const lim = total * prog;
+  let acc = 0;
+  for (let j = 0; j < seg.length; j++) {
+    if (acc + seg[j] >= lim) {
+      const k = seg[j] > 0 ? (lim - acc) / seg[j] : 0;
+      return [f[2*j] + (f[2*j+2] - f[2*j]) * k, f[2*j+1] + (f[2*j+3] - f[2*j+1]) * k];
+    }
+    acc += seg[j];
+  }
+  return [f[2*n-2], f[2*n-1]];
+}
+
+/* 笔尖 */
+function drawPen(i, prog) {
+  const [x, y] = penAt(i, prog);
+  lx.save();
+  lx.beginPath(); lx.arc(x, y, 9, 0, 7); lx.fillStyle = 'rgba(229,120,140,.20)'; lx.fill();
+  lx.beginPath(); lx.arc(x, y, 3.4, 0, 7); lx.fillStyle = 'rgba(226,86,112,.95)'; lx.fill();
+  lx.beginPath(); lx.arc(x, y, 7.6, 0, 7);
+  lx.strokeStyle = 'rgba(255,255,255,.55)'; lx.lineWidth = 1; lx.stroke();
+  lx.restore();
+}
+
+/* -------- 时间轴 -------- */
+let cur = 0;
+const cntEl = document.getElementById('cnt'), fillEl = document.getElementById('fill'),
+      tcEl = document.getElementById('tcur'), snEl = document.getElementById('stageName'),
+      srEl = document.getElementById('stageRange');
+
+function fmt(ms) {
+  const s = ms / 1000, m = Math.floor(s / 60), r = s - m * 60;
+  return String(m).padStart(2, '0') + ':' + (r < 10 ? '0' : '') + r.toFixed(1);
+}
+
+function render(t) {
+  t = lastT = Math.max(0, Math.min(DUR, t));
+  while (cur < N && S[cur][3] + S[cur][4] <= t + 2.0) { strokeIt(bx, cur, 1); cur++; }
+
+  lx.clearRect(0, 0, W, H);
+  let ai = -1, ap = 1;
+  for (let i = cur; i < N; i++) {
+    if (S[i][3] > t) break;
+    const p = (t - S[i][3]) / S[i][4];
+    if (p >= 1) { strokeIt(lx, i, 1); } else { strokeIt(lx, i, p); ai = i; ap = p; }
+  }
+  if (ai >= 0 && ap > 0.03) drawPen(ai, ap);   /* 刚落笔的瞬间不显示笔尖点 */
+
+  cntEl.textContent = cur;
+  fillEl.style.transform = 'scaleX(' + (t / DUR).toFixed(5) + ')';
+  tcEl.textContent = fmt(t);
+  let st = STAGES[0];
+  for (const s of STAGES) if (t >= s.t0) st = s;
+  if (st) {
+    snEl.textContent = st.name;
+    srEl.textContent = st.name + ' · ' + fmt(st.t0) + ' — ' + fmt(st.t1);
+  }
+}
+
+/* -------- 启动 -------- */
+const refImg = document.getElementById('refimg');
+refImg.src = 'data:image/jpeg;base64,' + D.ref;
+refImg.onload = () => render(lastT);
+document.getElementById('tot').textContent = N;
+document.getElementById('tdur').textContent = fmt(DUR);
+document.getElementById('cannum').textContent = W + ' × ' + H;
+document.getElementById('refnum').textContent = D.refw + ' × ' + D.refh;
+
+window.__seek = render;
+window.__dur = DUR;
+window.__frames = (fps) => Math.ceil(DUR / 1000 * fps);
+
+/* 实时预览(录制时用 __seek 逐帧驱动, 不依赖此循环) */
+let t0 = 0, raf = 0, lastT = 0;
+function loop(ts) {
+  if (!t0) t0 = ts;
+  const t = ts - t0;
+  lastT = t; render(t);
+  if (t < DUR) raf = requestAnimationFrame(loop);
+}
+render(0);
+if (!location.search.includes('capture')) raf = requestAnimationFrame(loop);
+window.__ready = true;
+</script>
+</body>
+</html>
