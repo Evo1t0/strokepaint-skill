@@ -71,6 +71,9 @@ rng = np.random.default_rng(11)
 np.random.seed(11)
 
 AUTO_TARGET = float(args.get("target", 0))
+# ★ 全局播放倍速: speed=2 表示时长减半(5分钟→2.5分钟)。只压缩时间轴,
+#   不改笔数/取色/路径/终稿, 画质零损失; 录制帧数与 HTML 同步变快。
+SPEED = max(0.1, float(args.get("speed", 1.0)))
 
 
 def cpl_at(x, y):
@@ -694,6 +697,16 @@ for i, s in enumerate(strokes):
     if i and ORDER != "p" and strokes[i - 1]["_wb"] != s["_wb"]:
         t += 120.0            # 换笔档时停顿一下, 层次感更强
 total_ms = t
+# ★ 全局倍速: 整条时间轴等比压缩(含 s/e/dur 与换档停顿), 笔序/取色/终稿不变。
+#   放在阶段表与导出之前, 让阶段时间、总时长、播放器、录制帧数一起同步。
+#   dur 下限也跟着除(原来 2.5ms, speed=2 -> 1.25ms), 否则 77% 卡在下限的细笔压不动。
+if SPEED != 1.0:
+    for s in strokes:
+        s["s"] = round(s["s"] / SPEED, 2)
+        s["dur"] = round(max(0.05, s["dur"] / SPEED), 2)
+        s["e"] = round(s["s"] + s["dur"], 2)
+    total_ms = total_ms / SPEED
+    print("播放倍速 %.2fx -> 时长 %.1fs" % (SPEED, total_ms / 1000))
 print("strokes=%d duration=%.1fs avg=%.1fms/笔" % (len(strokes), total_ms / 1000, total_ms / len(strokes)))
 _tt = {}
 for s in strokes:

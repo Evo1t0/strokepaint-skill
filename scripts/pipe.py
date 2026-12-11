@@ -75,7 +75,7 @@ print("工作副本 %dx%d -> %s" % (work.shape[1], work.shape[0], WORK))
 # ---------- 2) 分析与生成 ----------
 run("analyze.py", "--src=" + WORK, "--slug=" + SLUG, "--k=" + str(K))
 _p = []
-for k in ("target", "dense", "ws", "ls", "bgk", "covk", "ek", "gain", "order",
+for k in ("target", "speed", "dense", "ws", "ls", "bgk", "covk", "ek", "gain", "order",
           "laygrid", "layw", "laymin"):
     if k in args:
         _p.append("--%s=%s" % (k, args[k]))
